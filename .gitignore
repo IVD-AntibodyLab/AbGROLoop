@@ -1,0 +1,18 @@
+# Local runtime and model material
+__pycache__/
+*.py[cod]
+.venv/
+run_output/
+logs/
+cache/
+models/
+*.pt
+*.pth
+*.bin
+*.ckpt
+*.safetensors
+*.onnx
+*.csv
+*.tsv
+*.fasta
+*.fa

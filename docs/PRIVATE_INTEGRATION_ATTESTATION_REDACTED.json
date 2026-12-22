@@ -1,0 +1,45 @@
+{
+  "schema": "abgroloop.private_integration_attestation.redacted.v1",
+  "integration_status": "PASS_PRIVATE_THREE_MODEL_EXECUTION",
+  "source_report_sha256": "b472d2d5a411c48d6259573b2e9b36c538b52a82e48a3861cd411b0dce4c6a3d",
+  "runner_version": "2026-12-22.private-closed-loop.v5-anarcii-backend",
+  "selabgen": {
+    "weighted_inference": true,
+    "raw_draws": 100,
+    "generated_unique_candidates": 8,
+    "used_candidates": 2,
+    "adapter_sha256": "a085e4046060c503f44bca0672d75634d0558b7b3b28f2e6f299dfd2965acaa1"
+  },
+  "acrrank": {
+    "weighted_inference": true,
+    "same_antigen_group_only": true,
+    "checkpoint_sha256": "1301dbc39249a72b515bed6351bea4d2a00d84dc7ab73ea9818a1767d4dd4b43"
+  },
+  "abranklift": {
+    "weighted_inference": true,
+    "policy_inference_calls": 2,
+    "checkpoint_sha256": "317df6d3240739737cce452b3dcf962a8fb03690242d14282e0b9ea5656fb636",
+    "candidate_budget": 64,
+    "inner_rounds": 2,
+    "abnumber_version": "0.4.4",
+    "anarcii_version": "2.0.5",
+    "original_mutations_sha256": "f90039a0fc12f58fe4500a6785e654aa15cbe0ac2f6b63214ec80b9c5e1960f3",
+    "derived_mutations_sha256": "d796f8f6f738ad92a94be2c4bfe2d09759df5a0729243abd1a28a64d99067ed3"
+  },
+  "parameters": {
+    "outer_iterations": 1,
+    "optimize_bottom_percent": 50,
+    "final_top_percent": 50,
+    "persistent_top_percent": 50,
+    "retention_rule": "persistent",
+    "final_top_k": 0
+  },
+  "selection_status": "NO_CANDIDATES_MEET_RETENTION",
+  "selected_candidate_count": 0,
+  "model_load_performed": true,
+  "inference_performed": true,
+  "training_performed": false,
+  "network_install_performed": false,
+  "upload_performed": false,
+  "public_release_allowed": false
+}

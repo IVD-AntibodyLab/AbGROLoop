@@ -1,0 +1,1 @@
+"""Reviewed external component adapters."""

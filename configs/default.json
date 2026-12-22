@@ -1,0 +1,62 @@
+{
+  "$schema": "abgroloop.run_config.v1",
+  "generation": {
+    "allow_noncanonical_count": false,
+    "block_size": 10,
+    "max_attempts": 1,
+    "raw_draws": 100,
+    "seed": 42,
+    "target_unique": null
+  },
+  "input": {
+    "antigen_sequence_file": null,
+    "object_id": "target_001",
+    "records_file": null
+  },
+  "mode": "generate_rank",
+  "optimization": {
+    "actions_per_round": 1,
+    "allow_indels": false,
+    "allow_new_cysteine": false,
+    "allow_nglyco": false,
+    "allow_noncanonical": false,
+    "candidate_budget": 64,
+    "cdr_scheme": "imgt",
+    "final_top_fraction": 0.5,
+    "inner_rounds": 2,
+    "optimize_fraction": 0.5,
+    "outer_iterations": 3,
+    "persistent_top_fraction": 0.5,
+    "retention_rule": "persistent",
+    "stop_if_no_strict_improvement": true
+  },
+  "ranking": {
+    "batch_size": 64,
+    "pair_mode": "none",
+    "same_antigen_required": true
+  },
+  "runtime": {
+    "abranklift": {
+      "deployment_ready": false,
+      "manifest": "${ABGROLOOP_ABRANKLIFT_MANIFEST}",
+      "model": "${ABGROLOOP_ABRANKLIFT_MODEL}"
+    },
+    "acrrank": {
+      "checkpoint": "${ABGROLOOP_ACR_CHECKPOINT}",
+      "checkpoint_sha256": "1301dbc39249a72b515bed6351bea4d2a00d84dc7ab73ea9818a1767d4dd4b43",
+      "python_executable": "${ABGROLOOP_ACR_PYTHON}",
+      "runner": "${ABGROLOOP_ACR_RUNNER}"
+    },
+    "model_root_env": "ABGROLOOP_HF_MODEL_ROOT",
+    "selabgen": {
+      "python_executable": "${ABGROLOOP_SEL_PYTHON}",
+      "runner": "${ABGROLOOP_SEL_RUNNER}"
+    },
+    "source_workspace_env": "ABGROLOOP_PHASE2_ROOT"
+  },
+  "security": {
+    "private_only": true,
+    "verify_model_sha256": true,
+    "weights_only": true
+  }
+}

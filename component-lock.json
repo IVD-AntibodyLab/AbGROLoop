@@ -1,0 +1,36 @@
+{
+  "schema": "abgroloop.component_lock.private_candidate.v2",
+  "github_repository": "IVD-AntibodyLab/AbGROLoop",
+  "visibility": "private",
+  "runner_sha256": "cc06dd1bb662f23b404ba1e94535c1994131806df060eed71df26698ffdedc5b",
+  "bridge_sha256": "864740db5c02654f658ed7844ee55589fb7fb51aa81201c148e0e43c2f14fd88",
+  "components": {
+    "selabgen": {
+      "hf_repository": "IVD-AntibodyLab/selabgen",
+      "immutable_revision": "787ec67d4d508973635fdde15a0574febc1180af",
+      "artifact_filename": "adapter_model.pt",
+      "artifact_sha256": "a085e4046060c503f44bca0672d75634d0558b7b3b28f2e6f299dfd2965acaa1",
+      "artifact_included": true
+    },
+    "acrrank-r17.1-conditioned": {
+      "hf_repository": "IVD-AntibodyLab/acrrank-r17.1-conditioned",
+      "immutable_revision": "8147e9b60abaf950bdfd086501da800cc7941ad5",
+      "artifact_filename": "final_residue_rank31.pt",
+      "artifact_sha256": "1301dbc39249a72b515bed6351bea4d2a00d84dc7ab73ea9818a1767d4dd4b43",
+      "artifact_included": true
+    },
+    "abranklift": {
+      "hf_repository": "IVD-AntibodyLab/abranklift",
+      "immutable_revision": "93464e29a0e34f8137b9876731d4f36e143de1e4",
+      "artifact_filename": "daem_ranklift_model.pt",
+      "artifact_sha256": "317df6d3240739737cce452b3dcf962a8fb03690242d14282e0b9ea5656fb636",
+      "artifact_included": true
+    }
+  },
+  "abranklift_original_deployment_ready": false,
+  "private_integration_status": "PASS_PRIVATE_THREE_MODEL_EXECUTION",
+  "license_status": "PRIVATE_ONLY_LICENSE_REVIEW_REQUIRED",
+  "public_release_allowed": false,
+  "hf_private_upload_verified": true,
+  "repositories_created": true
+}
