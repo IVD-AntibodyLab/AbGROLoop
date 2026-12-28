@@ -1,0 +1,93 @@
+{
+  "schema": "abgroloop.base-dependencies.audit.v1",
+  "release_ready": false,
+  "note": "Audit input only. UNKNOWN entries require reviewed source-byte or tensor-equivalence evidence on the deployment computer before the final model lock may mark them PROVEN.",
+  "dependencies": {
+    "mage": {
+      "display_name": "MAGE",
+      "artifact_subdir": "base/mage",
+      "source": {
+        "type": "huggingface",
+        "repository": "perrywasdin/MAGE_V1",
+        "revision": "f017d7c3166b3e5b31fd1d0cb0ecb59bde7f8b6f",
+        "source_subdirectory": "model_epoch4",
+        "terms": "Vanderbilt MAGE EULA; gated access may require acceptance"
+      },
+      "verification_status": "UNKNOWN",
+      "pending_evidence": "Compare every official gated-repository LFS object with these trained-runtime file fingerprints.",
+      "files": [
+        {"path": "config.json", "bytes": 957, "sha256": "1e96d60ce9b9ec61bc909199577add1911779587ac74fb22659ab7d0b7221331"},
+        {"path": "generation_config.json", "bytes": 111, "sha256": "65388cc813cc97a8490a0563f795313bee8f6098537fe9e8ea1546feb412d91b"},
+        {"path": "pytorch_model.bin", "bytes": 3172551190, "sha256": "4275d6b075c5cb307e8d4ba18408aef3bc8f4b107dfc170085d5bb76087609fe"},
+        {"path": "special_tokens_map.json", "bytes": 117, "sha256": "c5045f4b78d01fb69fd6148cbcbc14b69cc534fdb5b0b60444d2b53b202bde39"},
+        {"path": "tokenizer.json", "bytes": 2352, "sha256": "a48255f16389c0c3f1fd26abeafa75a6f0aff26fe62dbf4169b3adf2f11d2334"},
+        {"path": "tokenizer_config.json", "bytes": 146, "sha256": "0bd6e22165bbd9bccd0afd612874c01f07a20b1f8a8b9fa157c73e7e127dcac4"}
+      ]
+    },
+    "progen2": {
+      "display_name": "ProGen2 implementation",
+      "artifact_subdir": "base/progen2",
+      "source": {
+        "type": "github",
+        "repository": "enijkamp/progen2",
+        "revision": "9b4d4fb5ec19c9e55c4bb06305c0e613e46c1cf5",
+        "license": "BSD-3-Clause"
+      },
+      "verification_status": "PROVEN",
+      "pending_evidence": null,
+      "files": [
+        {"path": "progen2/models/progen/configuration_progen.py", "bytes": 2724, "sha256": "a366655a755ebbb11861bcba58a7b3f719c0ec43d7c9a729a44869d17942bd7e"},
+        {"path": "progen2/models/progen/modeling_progen.py", "bytes": 27322, "sha256": "34fc2e84dae2d8558c0acc3bcbb0bcc7a7420cce885de6ddb780e3e57ecb5e10"}
+      ]
+    },
+    "esmc-600m-2024-12": {
+      "display_name": "ESMC 600M (2024-12 legacy checkpoint)",
+      "artifact_subdir": "base/esmc-600m-2024-12",
+      "source": {
+        "type": "huggingface",
+        "repository": "biohub/esmc-600m-2024-12",
+        "revision": "7e4f32b401da05820ac00a8be676a85959dc475d",
+        "source_path": "data/weights/esmc_600m_2024_12_v0.pth"
+      },
+      "verification_status": "UNKNOWN",
+      "pending_evidence": "Prove tensor equivalence between the official legacy checkpoint and the exact ESMC tensors used to train and validate ACRRank.",
+      "files": [
+        {"path": "esmc_600m_2024_12_v0.pth", "bytes": 2300275866, "sha256": "8ef856e1a237ee3f995442df997a962e70057faadecf38fc0c8561bd3c2f4324"}
+      ]
+    },
+    "palm-roformer-heavy": {
+      "display_name": "PALM antibody RoFormer Heavy",
+      "artifact_subdir": "base/palm-roformer-heavy",
+      "source": {
+        "type": "zenodo",
+        "record_doi": "10.5281/zenodo.7794583"
+      },
+      "verification_status": "UNKNOWN",
+      "pending_evidence": "Map all five files to the fixed Zenodo record and compare their bytes with the trained-runtime fingerprints.",
+      "files": [
+        {"path": "config.json", "bytes": 620, "sha256": "36160489ff91d5b0537e4d9efa16f3bc0b30c4d1a14064b6c6e320dfc67dde87"},
+        {"path": "pytorch_model.bin", "bytes": 229568685, "sha256": "0fed55e4620ab20e56220f227c72f5a42634913e04349fed680ad874576024c4"},
+        {"path": "special_tokens_map.json", "bytes": 91, "sha256": "3dcb00189af2565e968dece4e0a8dcd21ab7d75f29f523f43141c5e52e54f820"},
+        {"path": "tokenizer_config.json", "bytes": 304, "sha256": "86867afa603a51a8dc603e314b110da04fff647e3c0b42217fc65efab06b1ef3"},
+        {"path": "vocab.txt", "bytes": 50, "sha256": "5b2f4a0599fef33a95ec78e90e5cad0d88bfc1ec7581feaf7a20082627a20ef3"}
+      ]
+    },
+    "palm-roformer-light": {
+      "display_name": "PALM antibody RoFormer Light",
+      "artifact_subdir": "base/palm-roformer-light",
+      "source": {
+        "type": "zenodo",
+        "record_doi": "10.5281/zenodo.7794583"
+      },
+      "verification_status": "UNKNOWN",
+      "pending_evidence": "Map all five files to the fixed Zenodo record and compare their bytes with the trained-runtime fingerprints.",
+      "files": [
+        {"path": "config.json", "bytes": 620, "sha256": "36160489ff91d5b0537e4d9efa16f3bc0b30c4d1a14064b6c6e320dfc67dde87"},
+        {"path": "pytorch_model.bin", "bytes": 229568685, "sha256": "db63bb589c154781439889e3ae5946aac9079ea658c905b0c389e2f38cb4409b"},
+        {"path": "special_tokens_map.json", "bytes": 91, "sha256": "3dcb00189af2565e968dece4e0a8dcd21ab7d75f29f523f43141c5e52e54f820"},
+        {"path": "tokenizer_config.json", "bytes": 304, "sha256": "86867afa603a51a8dc603e314b110da04fff647e3c0b42217fc65efab06b1ef3"},
+        {"path": "vocab.txt", "bytes": 50, "sha256": "5b2f4a0599fef33a95ec78e90e5cad0d88bfc1ec7581feaf7a20082627a20ef3"}
+      ]
+    }
+  }
+}

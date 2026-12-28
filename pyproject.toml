@@ -1,17 +1,29 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools==80.9.0", "wheel==0.48.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "abgroloop"
-version = "0.1.0.dev0"
-description = "A Modular In Silico Framework for Antibody Generation, Ranking, and Iterative Optimization"
-requires-python = ">=3.10"
-dependencies = []
+version = "1.0.0rc1"
+description = "Antigen-conditioned antibody generation, ranking, and iterative optimization"
+readme = "README.md"
+requires-python = "==3.10.*"
+dependencies = [
+  "abnumber==0.4.4",
+  "anarcii==2.0.5",
+  "biopython==1.88",
+  "esm==3.2.1.post1",
+  "httpx==0.28.1",
+  "numpy==2.2.6",
+  "tokenizers==0.21.4",
+  "transformers==4.48.1",
+]
 
 [project.scripts]
-abgroloop-private = "abgroloop.runtime_cli:main"
 abgroloop = "abgroloop.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools]
+include-package-data = false

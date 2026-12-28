@@ -1,6 +1,11 @@
-# Security status
+# Security policy
 
-This is a private review workspace. Do not commit tokens, credentials, private keys, unpublished
-sequences, raw training data, model caches, or machine-specific environment files. Authentication
-must later use GitHub/Hugging Face secret storage or environment variables with least privilege.
-Model files must be checked against locked SHA-256 values before loading.
+Report suspected vulnerabilities privately to the repository maintainers. Do not
+open a public issue for a vulnerability until a maintainer confirms that a fix is
+available.
+
+AbGROLoop never needs a Hugging Face or GitHub token at inference time after all
+locked artifacts have been downloaded. Never place access tokens, private keys,
+training data, patient data, or machine-specific paths in an issue, model card,
+checkpoint, release bundle, or run output. Model files are checked against the
+release lock before they are deserialized.

@@ -1,0 +1,55 @@
+AbGROLoop Use-Only License 1.0
+
+Copyright (c) 2026 IVD-AntibodyLab. All rights reserved.
+
+1. Permission
+
+Subject to this License, the copyright holder grants you a non-exclusive,
+revocable, worldwide license to:
+
+  a. download the unmodified AbGROLoop source code and model weights;
+  b. make only those unmodified copies reasonably necessary to install, run,
+     and back up AbGROLoop on systems under your control; and
+  c. execute and use the unmodified AbGROLoop software and model weights for
+     lawful purposes.
+
+2. Restrictions
+
+You may not, without prior written permission from the copyright holder:
+
+  a. modify, adapt, translate, reverse engineer, or create derivative works of
+     AbGROLoop source code or model weights;
+  b. distribute, republish, sell, sublicense, transfer, or otherwise make
+     AbGROLoop source code or model weights available to another person;
+  c. remove or alter copyright, attribution, provenance, or license notices;
+  d. use AbGROLoop to provide a hosted or managed service to third parties; or
+  e. use the AbGROLoop name or marks to imply endorsement.
+
+Sharing an official repository link, an immutable revision identifier, a
+cryptographic checksum, or research results produced by an unmodified copy is
+not redistribution of AbGROLoop itself.
+
+3. Patents and other rights
+
+No patent license, trademark license, right to training data, or right to any
+unpublished material is granted. Contact the copyright holder for any separate
+permission that may be required. AbGROLoop does not include its training data.
+
+4. Third-party material
+
+This License does not apply to third-party software or model artifacts. Those
+materials remain governed by their respective licenses and terms. See
+THIRD_PARTY_NOTICES.md.
+
+5. Termination
+
+This License terminates automatically if you breach its terms. On termination,
+you must stop using AbGROLoop and delete all copies under your control.
+
+6. Disclaimer
+
+ABGROLOOP IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR
+PURPOSE, NON-INFRINGEMENT, ACCURACY, SAFETY, OR CLINICAL UTILITY. TO THE MAXIMUM
+EXTENT PERMITTED BY LAW, THE COPYRIGHT HOLDER IS NOT LIABLE FOR ANY CLAIM,
+DAMAGE, OR OTHER LIABILITY ARISING FROM ABGROLOOP OR ITS USE.

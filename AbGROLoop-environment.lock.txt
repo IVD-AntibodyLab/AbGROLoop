@@ -1,0 +1,31 @@
+# AbGROLoop reference inference environment
+#
+# This is a human-readable lock for the publication runtime. Install the
+# platform-specific official PyTorch CUDA wheel separately; do not pass this
+# file directly to pip because `torch==2.10.0+cu128` uses the PyTorch CUDA
+# index rather than the default Python package index.
+
+python==3.10.13
+cuda-runtime==12.8
+torch==2.10.0+cu128
+torchvision==0.25.0+cu128
+
+setuptools==80.9.0
+wheel==0.48.0
+packaging==24.2
+numpy==2.2.6
+pandas==2.3.3
+scikit-learn==1.7.2
+transformers==4.48.1
+tokenizers==0.21.4
+esm==3.2.1.post1
+httpx==0.28.1
+abnumber==0.4.4
+anarcii==2.0.5
+biopython==1.88
+biotite==1.2.0
+einops==0.8.2
+lightning==2.6.6
+
+# The release-readiness record must additionally identify the GPU, driver,
+# lockfile SHA-256, and successful full-loop smoke-test evidence.

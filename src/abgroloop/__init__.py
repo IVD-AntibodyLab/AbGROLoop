@@ -1,2 +1,3 @@
-"""Private-review orchestration layer for AbGROLoop."""
-__version__ = "0.1.0.dev0"
+"""Reproducible inference runtime for the AbGROLoop closed loop."""
+
+__version__ = "1.0.0rc1"
