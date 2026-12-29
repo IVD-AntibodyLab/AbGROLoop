@@ -1,16 +1,64 @@
 import hashlib
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
 
 from abgroloop._acrrank import all_pairs, prediction_rows, read_records
-from abgroloop._acrrank_encoders import verify_snapshot
+from abgroloop._acrrank_encoders import (
+    _adapt_esmc_state,
+    _esmc_key_mapping,
+    verify_snapshot,
+)
 from abgroloop._acrrank_model import DEFAULT_ARCHITECTURE, validate_architecture
 
 
 ANTIGEN = "A" * 50
 VH = "C" * 100
 VL = "D" * 100
+
+
+class ESMCStateTests(unittest.TestCase):
+    def setUp(self):
+        names, extras = _esmc_key_mapping(36)
+        self.assertEqual((len(names), len(set(names.values())), len(extras)), (368, 368, 108))
+        self.native = {
+            key: SimpleNamespace(shape=(2,), is_floating_point=lambda: True)
+            for key in names
+        }
+        self.fused = {name: self.native[key] for key, name in names.items()}
+        self.extra = {key: SimpleNamespace(dtype="torch.uint8", ndim=1) for key in extras}
+
+    def test_whole_layouts_preserve_every_parameter(self):
+        for state in (self.native, self.fused, {**self.fused, **self.extra}):
+            translated = _adapt_esmc_state(state, self.native, 36)
+            self.assertEqual(set(translated), set(self.native))
+            for key, tensor in self.native.items():
+                self.assertIs(translated[key], tensor)
+
+    def test_mixed_missing_unknown_and_partial_state_rejected(self):
+        first = next(iter(self.native))
+        missing = dict(self.native)
+        del missing[first]
+        mixed = {**missing, next(iter(self.fused)): self.native[first]}
+        for state in (missing, mixed, {**self.native, "unknown": self.native[first]},
+                      {**self.fused, next(iter(self.extra)): next(iter(self.extra.values()))},
+                      {**self.native, **self.extra}):
+            with self.assertRaisesRegex(ValueError, "key mismatch"):
+                _adapt_esmc_state(state, self.native, 36)
+
+    def test_invalid_tensor_and_runtime_state_rejected(self):
+        for shape, is_float in (((1,), True), ((2,), False)):
+            broken = SimpleNamespace(shape=shape, is_floating_point=lambda: is_float)
+            state = {**self.native, next(iter(self.native)): broken}
+            with self.assertRaisesRegex(ValueError, "tensor differs"):
+                _adapt_esmc_state(state, self.native, 36)
+        state = {**self.fused, **self.extra}
+        state[next(iter(self.extra))] = SimpleNamespace(dtype="torch.uint8", ndim=2)
+        with self.assertRaisesRegex(ValueError, "runtime-state"):
+            _adapt_esmc_state(state, self.native, 36)
+        with self.assertRaisesRegex(ValueError, "installed ESMC"):
+            _adapt_esmc_state(self.native, {}, 36)
 
 
 class ACRRankContractTests(unittest.TestCase):

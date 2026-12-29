@@ -306,12 +306,26 @@ def _esmc_key_mapping(layers: int):
     return mapping, extras
 
 
-def _adapt_esmc_state(state, expected, layers: int):
+def _esmc_layout(keys, layers: int):
+    """Return the exact checkpoint name for each native ESMC model key."""
     mapping, extras = _esmc_key_mapping(layers)
+    native, fused = set(mapping), set(mapping.values())
+    observed = set(keys)
+    if observed == native:
+        return "legacy", {name: name for name in mapping}, set()
+    if observed == fused or observed == fused | extras:
+        return "fused", mapping, observed - fused
+    closest = min((native, fused, fused | extras), key=lambda layout: len(layout ^ observed))
+    raise ValueError(
+        f"ESMC key mismatch: missing={sorted(closest - observed)[:3]}, "
+        f"unexpected={sorted(observed - closest)[:3]}"
+    )
+
+
+def _adapt_esmc_state(state, expected, layers: int):
+    _, mapping, extras = _esmc_layout(state, layers)
     if set(expected) != set(mapping):
         raise ValueError("installed ESMC parameter inventory differs")
-    if set(state) != set(mapping.values()) | extras:
-        raise ValueError("ESMC checkpoint tensor inventory differs")
     translated = {}
     for target, source in mapping.items():
         value, prototype = state[source], expected[target]
@@ -325,27 +339,29 @@ def _adapt_esmc_state(state, expected, layers: int):
     return translated
 
 
-def _load_esmc(torch, path: Path, dtype):
-    # The release contract consumes the exact official legacy checkpoint.  Its
-    # immutable repository revision and SHA-256 are checked by verify_snapshot;
-    # no locally converted safetensors copy is accepted.
-    shape = (1152, 18, 36)
-    kind, files = _checkpoint_files(
-        path, allow_bin=False, allow_official_esmc=True
-    )
-    if kind != "pth" or files[0].name != "esmc_600m_2024_12_v0.pth":
-        raise ValueError("ESMC requires the locked official 600M 2024-12 checkpoint")
-    state = _read_state(torch, files, kind)
+def _esmc_model_from_state(state):
+    """Use the same strict CPU load in the audit and the inference runtime."""
     from esm.models.esmc import ESMC
     from esm.tokenization.sequence_tokenizer import EsmSequenceTokenizer
 
     if not _legacy_esmc_class(ESMC):
         raise RuntimeError("installed esm package lacks the locked legacy ESMC interface")
+    shape = (1152, 18, 36)
     tokenizer = EsmSequenceTokenizer()
     model = ESMC(*shape, tokenizer=tokenizer, use_flash_attn=False)
     translated = _adapt_esmc_state(state, model.state_dict(), shape[2])
     model.load_state_dict(translated, strict=True)
-    del state, translated
+    return model
+
+
+def _load_esmc(torch, path: Path, dtype):
+    # verify_snapshot checks the file pins before deserialization.
+    kind, files = _checkpoint_files(
+        path, allow_bin=False, allow_official_esmc=True
+    )
+    if kind != "pth" or files[0].name != "esmc_600m_2024_12_v0.pth":
+        raise ValueError("ESMC requires the locked official 600M 2024-12 checkpoint")
+    model = _esmc_model_from_state(_read_state(torch, files, kind))
     model = model.to(device="cuda", dtype=dtype)
     call = lambda tokens, mask: model(sequence_tokens=tokens).embeddings
     return model, call, (0, 2, 1), HIDDEN["antigen"]
