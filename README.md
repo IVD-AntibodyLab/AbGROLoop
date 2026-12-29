@@ -1,105 +1,66 @@
 # AbGROLoop
 
-AbGROLoop is a three-component, antigen-conditioned antibody design workflow:
+AbGROLoop brings three research models together in one Python package.
+SelAbGen generates antibody candidates, ACRRank orders candidates within the
+same antigen group, and AbRankLift proposes changes for comparison within
+that group. A rank is a relative prediction. It does not establish measured
+binding affinity, developability, safety or clinical efficacy.
 
-1. **SelAbGen** generates paired VH/VL candidates from an antigen sequence.
-2. **ACRRank** ranks candidates only within the same antigen-specific group.
-3. **AbRankLift** proposes legal antibody mutations; ACRRank accepts only
-   candidates that improve under the locked comparison rule.
+[Source snapshot](https://github.com/IVD-AntibodyLab/AbGROLoop/tree/b4a47b6ab0ff1330cad7c5f3794eb1405879367e) · [Releases](https://github.com/IVD-AntibodyLab/AbGROLoop/releases) · [Environment](AbGROLoop-environment.lock.txt) · [License](LICENSE)
 
-The publication profile is fixed: 100 SelAbGen raw draws, at most eight initial
-candidates, one outer iteration, a 50% optimization cohort, a 64-action
-AbRankLift budget, two inner rounds, one accepted action per round, batch size
-eight, persistent top-50% retention, and the reviewed SelAbGen cache numerical
-cap of `0.065`. The command-line interface does not expose switches that
-silently change this profile. The release-readiness record binds that cap to
-the tested GPU/runtime evidence.
+> **Preview · 1.0.0rc1**
+>
+> The source and all three weight files are available for download.
+> Full GPU validation is pending. The public CLI requires a matching release
+> record before it can verify or run the workflow.
 
-AbGROLoop produces computational candidates. Its scores are not measured
-affinity, developability, safety, efficacy, or clinical evidence. Generated
-sequences require independent in-silico review and experimental validation.
+## What has been checked
 
-## What is published
+| Check | Result |
+| --- | --- |
+| GitHub source | Anonymous download and content checks passed for 38 files at [`b4a47b6`](https://github.com/IVD-AntibodyLab/AbGROLoop/commit/b4a47b6ab0ff1330cad7c5f3794eb1405879367e). |
+| Project weights | All three anonymous downloads matched the expected sizes and SHA-256 digests. |
+| Base dependencies | The 19 required files passed local size and SHA-256 checks. |
+| Reference hardware | Package versions, CUDA availability and a BF16 matrix calculation passed on an NVIDIA GeForce RTX 5070 Ti. |
+| End-to-end test | Pending for the pinned release candidate. |
 
-The release is deliberately split between GitHub and Hugging Face:
+The hardware check used a synthetic calculation. It did not load the three
+models or establish a minimum GPU memory requirement. Independent installation
+testing is planned separately.
 
-- this GitHub repository contains inference and orchestration source;
-- `IVD-AntibodyLab/selabgen` contains
-  `AbGROLoop_SelAbGen_adapter.pt`;
-- `IVD-AntibodyLab/acrrank` contains
-  `AbGROLoop_ACRRank_ranker.pt`;
-- `IVD-AntibodyLab/abranklift` contains
-  `AbGROLoop_AbRankLift_policy.pt`.
+## Project files
 
-The three project weights are small because they are trained adapters or
-task-specific networks. They do **not** contain the large third-party base
-models needed by SelAbGen and ACRRank. Training data, training checkpoints,
-optimizer state, construction-time paths, private audit material, and internal
-runtime mirrors are not part of the release.
+GitHub hosts the source code. Hugging Face hosts the project weights.
+Follow each component link for its model card. The revision links identify
+the exact snapshots used in the download check. Documentation on `main` may
+change independently of those snapshots.
 
-Every usable release includes `AbGROLoop-models.lock.json`. That file is the
-only authority for the three Hugging Face commit revisions, filenames, byte
-sizes, SHA-256 values, official base-dependency revisions, and per-file hashes.
-Never replace a locked revision with `main`.
+| Component | Weight file | Bytes | Checked revision |
+| --- | --- | ---: | --- |
+| [SelAbGen](https://huggingface.co/IVD-AntibodyLab/selabgen) | `AbGROLoop_SelAbGen_adapter.pt` | 42,547,343 | [`d47e83a`](https://huggingface.co/IVD-AntibodyLab/selabgen/tree/d47e83a97a9d33be36765638e66309f26a57ba23) |
+| [ACRRank](https://huggingface.co/IVD-AntibodyLab/acrrank) | `AbGROLoop_ACRRank_ranker.pt` | 2,795,454 | [`c175b04`](https://huggingface.co/IVD-AntibodyLab/acrrank/tree/c175b04e36b466acd5fb7568c71fb9fb0383d184) |
+| [AbRankLift](https://huggingface.co/IVD-AntibodyLab/abranklift) | `AbGROLoop_AbRankLift_policy.pt` | 3,806,815 | [`aeffc74`](https://huggingface.co/IVD-AntibodyLab/abranklift/tree/aeffc74a61188a454069b238cb36997eabf6496e) |
 
-## Required official base dependencies
+These are project-specific weights. Training data and third-party base
+weights are excluded. The base dependencies are MAGE, the ProGen2
+implementation, ESMC 600M and the heavy- and light-chain PALM RoFormer
+snapshots. Their publishers set the access conditions. See
+[Third-party notices](THIRD_PARTY_NOTICES.md) for provenance and terms.
 
-Users download these dependencies from their original publishers. AbGROLoop
-does not copy, rename, or redistribute their weights.
+## Release records
 
-| Dependency | Role | Locked source |
-| --- | --- | --- |
-| MAGE | SelAbGen base generator and tokenizer | Official MAGE distribution recorded in the model lock; gated terms may require acceptance |
-| ProGen2 | Exact model implementation used to load MAGE | `enijkamp/progen2` commit `9b4d4fb5ec19c9e55c4bb06305c0e613e46c1cf5`; only the two locked implementation files are required |
-| ESMC 600M (December 2024 legacy format) | ACRRank antigen encoder | `biohub/esmc-600m-2024-12` commit `7e4f32b401da05820ac00a8be676a85959dc475d`, file `data/weights/esmc_600m_2024_12_v0.pth`; do not substitute the newer repository |
-| PALM antibody RoFormer Heavy and Light | ACRRank VH/VL encoders | Fixed Zenodo record [`10.5281/zenodo.7794583`](https://doi.org/10.5281/zenodo.7794583), with all ten files checked against the lock |
+Check the [Releases page](https://github.com/IVD-AntibodyLab/AbGROLoop/releases)
+for the two records belonging to the same release. If either is missing,
+the preview is incomplete. A dependency template or a successful download
+check cannot replace either file.
 
-ACRRank loads the official ESMC legacy file directly. Its expected size is
-2,300,275,866 bytes and its SHA-256 is
-`8ef856e1a237ee3f995442df997a962e70057faadecf38fc0c8561bd3c2f4324`.
-The MAGE files and both RoFormer snapshots must likewise pass the exact
-compatibility checks recorded in the release lock. Similar names, matching
-file sizes, a locally converted ESMC snapshot, or a newer upstream release are
-not sufficient.
+| Record | Purpose |
+| --- | --- |
+| `metadata/AbGROLoop-models.lock.json` | Identifies the source commit, weight revisions, upstream files, sizes and checksums. |
+| `validation/release-readiness.json` | Binds the source revision and lock digest to the results of the source scan, weight checks, base dependency checks and full GPU test. |
 
-## Release-readiness rule
-
-Repository visibility alone does not establish a working release. A tag is
-usable only when both conditions below hold:
-
-- `metadata/AbGROLoop-models.lock.json` has `release_ready: true`, and every
-  project model and base dependency has `verification_status: "PROVEN"`;
-- `validation/release-readiness.json` reports `PASS` for source scanning,
-  project-weight integrity, base-dependency equivalence, and the complete
-  three-component GPU smoke test.
-
-The current preparation branch must not be described as GPU-validated until
-those files are generated on the deployment computer. Partial static tests or
-public Hugging Face visibility do not satisfy this rule.
-
-### Maintainer sealing workflow
-
-There is one controlled bootstrap step before the readiness record exists.
-From a clean checkout at the exact source revision already named by the final
-model lock, a maintainer runs the strict release smoke:
-
-```bash
-PYTHONDONTWRITEBYTECODE=1 python scripts/run_abgroloop_release_smoke.py \
-  --source-root . \
-  --artifact-root "$ABGROLOOP_ARTIFACTS" \
-  --sequence-file antigen.fasta \
-  --output release-smoke
-```
-
-This entry point skips only the not-yet-created readiness file. It still
-requires the release-ready lock, three `PROVEN` project weights, five `PROVEN`
-official base dependencies, exact file hashes, the locked Python/PyTorch/CUDA
-runtime, CUDA, BF16, and the complete weighted three-component workflow. It
-refuses to run after readiness has been sealed. The maintainer then passes
-`release-smoke/AbGROLoop_summary.json`, the strict base-dependency report, and
-the weight-repack report to `scripts/attest_abgroloop_release.py`. Public
-`abgroloop verify` and `abgroloop run` never use this bootstrap exception and
-continue to require the sealed readiness record.
+The `release_ready` field in the model lock alone cannot establish that the
+full GPU test passed.
 
 ## Installation
 
@@ -107,18 +68,20 @@ The reference runtime is Linux or WSL2, Python 3.10.13, CUDA 12.8, and an
 NVIDIA GPU with BF16 support. The exact Python package set is recorded in
 `AbGROLoop-environment.lock.txt`.
 
-Create an isolated environment and install the platform-specific official
-PyTorch CUDA wheel first. Then install AbGROLoop:
+From the root of the matching source snapshot, create an isolated environment.
+Keep the environment outside the source tree. These commands install the
+Python package only. They do not download weights or release records.
 
 ```bash
-python3.10 -m venv .venv
-source .venv/bin/activate
+python3.10 -m venv "$HOME/.venvs/abgroloop"
+source "$HOME/.venvs/abgroloop/bin/activate"
 python -m pip install --upgrade pip
 
 python -m pip install \
   torch==2.10.0+cu128 torchvision==0.25.0+cu128 \
   --index-url https://download.pytorch.org/whl/cu128
-python -m pip install -e .
+python -m pip install .
+abgroloop --help
 ```
 
 Do not copy an existing virtual environment from another computer. Do not put
@@ -126,8 +89,8 @@ tokens, absolute machine paths, or base weights into the Git repository.
 
 ## Artifact directory
 
-Create one machine-local directory. Its location is your choice; the example
-below uses `$ABGROLOOP_ARTIFACTS` and is not a repository path:
+Keep the release files separate from the source checkout. The diagram uses
+`$ABGROLOOP_ARTIFACTS` for the directory you choose.
 
 ```text
 $ABGROLOOP_ARTIFACTS/
@@ -147,70 +110,38 @@ $ABGROLOOP_ARTIFACTS/
     └── palm-roformer-light/
 ```
 
-Download each project weight from its Hugging Face repository at the exact
-40-character revision in the model lock. For example:
+## Check a complete release
 
-```bash
-hf download IVD-AntibodyLab/selabgen \
-  AbGROLoop_SelAbGen_adapter.pt \
-  --revision <selabgen revision from AbGROLoop-models.lock.json> \
-  --local-dir "$ABGROLOOP_ARTIFACTS/models/selabgen"
-```
-
-Repeat for ACRRank and AbRankLift, then download the official base dependencies
-to the five `base/` directories. A Hugging Face token is needed only when an
-upstream gated repository requires it; never store a token in a command file or
-commit it to Git.
-
-## Verify before running
-
-Verification is mandatory and performs local size/SHA checks. It does not
-silently download or repair files. It also requires the final readiness
-record to match the installed code version, immutable Git source revision, and
-exact SHA-256 of the model lock:
+Once the matching records and files are available, set `ABGROLOOP_ARTIFACTS`
+to the directory shown above. The following command checks the files locally.
 
 ```bash
 abgroloop verify --artifact-root "$ABGROLOOP_ARTIFACTS"
 ```
 
-Do not proceed unless verification exits successfully and names the locked
-release revision.
+If the CLI reports missing release-readiness evidence, check the release
+assets and version first. Reinstalling CUDA cannot supply a missing record.
+Keep the original records intact.
 
-## Run the fixed publication workflow
+## Inputs and outputs
 
-Place one antigen amino-acid sequence in FASTA format:
+The CLI expects a single FASTA record and a new output directory. Consult
+`abgroloop run --help` for the interface. A completed run produces
+`AbGROLoop_candidates.csv`, `AbGROLoop_summary.json`, lineage information
+and component reports. Retain the summary and model lock with the results.
+Do not compare ranks across antigen groups.
 
-```text
->antigen
-ACDEFGHIKLMNPQRSTVWY...
-```
+## Reporting reproducibility issues
 
-Run:
-
-```bash
-abgroloop run \
-  --artifact-root "$ABGROLOOP_ARTIFACTS" \
-  --sequence-file antigen.fasta \
-  --output results
-```
-
-The output directory must not already exist. A successful run writes
-`AbGROLoop_candidates.csv`, `AbGROLoop_summary.json`, lineage information, and
-component reports. Preserve the model lock and summary with any reported
-result so the exact code and weights remain traceable.
-
-## Reproducing on the deployment computer
-
-The maintainers prepare the release on a separate computer and stage the final
-copy on that computer's E drive. That maintainer-only staging location is
-**not** a path required from public users. The staging refresher is allowed to
-replace it only after all four release gates pass; it does not upload
-base-model weights.
+Include the source revision, the SHA-256 digest of the model lock, the package
+versions, the GPU model and the first relevant error message. Remove local
+paths, account details, access tokens and sequence data before sharing a report.
+See [SECURITY.md](SECURITY.md) for private vulnerability reporting.
 
 ## Licensing and citation
 
 AbGROLoop source and project weights are published under the
-`AbGROLoop Use-Only License 1.0` in `LICENSE`. It permits downloading,
+`AbGROLoop Use-Only License 1.0` in [LICENSE](LICENSE). It permits downloading,
 installing, and running unmodified copies. It does not permit modification,
 derivative works, redistribution, sublicensing, or a hosted service, and it
 does not grant patent rights. Public visibility alone does not add permissions
@@ -218,5 +149,5 @@ beyond that license.
 
 Each official base dependency remains subject to its own license, model terms,
 acceptable-use policy, and citation requirements. See
-`THIRD_PARTY_NOTICES.md`. Citation metadata for the AbGROLoop paper will be
+[Third-party notices](THIRD_PARTY_NOTICES.md). Citation metadata for the AbGROLoop paper will be
 added when the manuscript record is available.
