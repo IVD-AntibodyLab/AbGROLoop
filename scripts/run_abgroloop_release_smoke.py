@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Run the one-time GPU closed-loop smoke before sealing release readiness.
 
-This maintainer entry point breaks the unavoidable bootstrap cycle safely: it
-verifies the final release-ready model lock and every locked model/base file,
-but it does not require the readiness document that this smoke will later
-allow ``attest_abgroloop_release.py`` to create.  The installed public
-``abgroloop run`` command remains fail-closed and always requires readiness.
+This maintainer entry point verifies the final release-ready model lock and
+every locked model/base file before ``attest_abgroloop_release.py`` creates
+readiness evidence. It additionally requires the fixed publication profile
+and GPU smoke conditions. Normal ``abgroloop run`` can use a fully verified
+artifact root without readiness evidence.
 """
 from __future__ import annotations
 

@@ -15,7 +15,7 @@ import tempfile
 from typing import Any, Mapping, Sequence
 
 
-CODE_VERSION = "1.0.0rc1"
+CODE_VERSION = "1.0.0rc2"
 COMPONENTS = ("selabgen", "acrrank", "abranklift")
 BASE_DEPENDENCIES = (
     "mage",
@@ -83,7 +83,8 @@ EXPECTED_PROFILE = {
     "optimize_percent": 50,
     "final_top_percent": 50,
     "persistent_top_percent": 50,
-    "retention_rule": "persistent",
+    "retention_rule": "final_round",
+    "final_top_k": 0,
     "max_initial_candidates": 8,
     "ranking_batch_size": 8,
     "selabgen_raw_draws": 100,

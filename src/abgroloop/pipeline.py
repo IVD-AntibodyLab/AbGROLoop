@@ -28,7 +28,8 @@ class PublicationProfile:
     optimize_percent: int = 50
     final_top_percent: int = 50
     persistent_top_percent: int = 50
-    retention_rule: str = "persistent"
+    retention_rule: str = "final_round"
+    final_top_k: int = 0
     max_initial_candidates: int = 8
     ranking_batch_size: int = 8
     selabgen_raw_draws: int = 100
@@ -48,6 +49,36 @@ def require_publication_profile(profile: PublicationProfile) -> None:
             if value != asdict(PUBLISHED_PROFILE)[key]
         }
         raise ValueError(f"unsupported publication-profile changes: {changed}")
+
+
+def validate_runtime_profile(profile: PublicationProfile) -> None:
+    """Accept reviewed runtime controls while preserving trained weight contracts."""
+    for name in ("iterations", "ranking_batch_size"):
+        value = getattr(profile, name)
+        if type(value) is not int or value < 1:
+            raise ValueError(f"{name} must be a positive integer")
+    for name in ("optimize_percent", "final_top_percent", "persistent_top_percent"):
+        value = getattr(profile, name)
+        if type(value) is not int or not 1 <= value <= 100:
+            raise ValueError(f"{name} must be an integer from 1 to 100")
+    if profile.retention_rule not in {"final_round", "persistent", "both", "either"}:
+        raise ValueError("retention_rule must be final_round, persistent, both, or either")
+    if type(profile.final_top_k) is not int or profile.final_top_k < 0:
+        raise ValueError("final_top_k must be a non-negative integer")
+    if (
+        type(profile.max_initial_candidates) is not int
+        or profile.max_initial_candidates < 0
+        or profile.max_initial_candidates == 1
+    ):
+        raise ValueError("max_initial_candidates must be zero or at least two")
+    for name in (
+        "selabgen_raw_draws",
+        "abranklift_candidate_budget",
+        "abranklift_inner_rounds",
+        "abranklift_actions_per_round",
+    ):
+        if getattr(profile, name) != getattr(PUBLISHED_PROFILE, name):
+            raise ValueError(f"{name} is fixed by the released model contract")
 
 
 def _atomic_json(path: Path, value: Any) -> None:
@@ -100,10 +131,13 @@ def select_retained(
     expected_history_length: int,
     final_top_percent: int = 50,
     persistent_top_percent: int = 50,
-    retention_rule: str = "persistent",
+    retention_rule: str = "final_round",
+    final_top_k: int = 0,
 ) -> tuple[list[dict[str, str]], dict[str, Any]]:
     if retention_rule not in {"final_round", "persistent", "both", "either"}:
         raise ValueError(f"unknown retention rule: {retention_rule}")
+    if type(final_top_k) is not int or final_top_k < 0:
+        raise ValueError("final_top_k must be a non-negative integer")
     ordered = sorted(records, key=lambda identifier: (ranks[identifier], identifier))
     final_ids = set(ordered[: selection_count(len(ordered), final_top_percent)])
     persistent_ids: set[str] = set()
@@ -123,10 +157,13 @@ def select_retained(
         "either": final_ids | persistent_ids,
     }[retention_rule]
     selected = [dict(records[identifier]) for identifier in ordered if identifier in selected_ids]
+    if final_top_k:
+        selected = selected[:final_top_k]
     return selected, {
         "retention_rule": retention_rule,
         "final_top_percent": final_top_percent,
         "persistent_top_percent": persistent_top_percent,
+        "final_top_k": final_top_k,
         "final_round_ids": sorted(final_ids),
         "persistent_ids": sorted(persistent_ids),
         "selected_ids": [row["record_id"] for row in selected],
@@ -236,9 +273,9 @@ def run_full_loop(
     policy_scorer_factory: Callable[..., Any] = FrozenPolicyScorer,
     masker: Callable[[str, str], Mapping[str, list[bool]]] = masks_with_anarcii,
 ) -> dict[str, Any]:
-    """Run SelAbGen -> ACRRank -> AbRankLift/ACRRank under the frozen profile."""
+    """Run SelAbGen -> ACRRank -> AbRankLift/ACRRank with reviewed controls."""
 
-    require_publication_profile(profile)
+    validate_runtime_profile(profile)
     antigen = normalize_antigen(antigen_sequence)
     destination = Path(output_dir).expanduser().resolve()
     if destination.exists():
@@ -435,6 +472,7 @@ def run_full_loop(
             final_top_percent=profile.final_top_percent,
             persistent_top_percent=profile.persistent_top_percent,
             retention_rule=profile.retention_rule,
+            final_top_k=profile.final_top_k,
         )
         _write_csv(
             destination / "AbGROLoop_candidates.csv",
@@ -447,6 +485,7 @@ def run_full_loop(
             "schema": "abgroloop.closed-loop.v1",
             "status": "PASS",
             "profile": asdict(profile),
+            "profile_mode": "publication" if profile == PUBLISHED_PROFILE else "custom",
             "components": {
                 "selabgen": {"weighted_inference": True, "raw_draws": 100},
                 "acrrank": {"weighted_inference": True, "same_antigen_group_only": True},

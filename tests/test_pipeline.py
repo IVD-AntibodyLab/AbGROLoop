@@ -9,6 +9,7 @@ from abgroloop.pipeline import (
     PUBLISHED_PROFILE,
     PublicationProfile,
     require_publication_profile,
+    validate_runtime_profile,
     select_bottom,
     select_retained,
     selection_count,
@@ -21,6 +22,11 @@ class PipelineContractTests(unittest.TestCase):
         require_publication_profile(PUBLISHED_PROFILE)
         with self.assertRaises(ValueError):
             require_publication_profile(PublicationProfile(ranking_batch_size=64))
+        validate_runtime_profile(PublicationProfile(iterations=3, ranking_batch_size=64))
+        with self.assertRaisesRegex(ValueError, "fixed by the released model"):
+            validate_runtime_profile(PublicationProfile(selabgen_raw_draws=99))
+        with self.assertRaisesRegex(ValueError, "zero or at least two"):
+            validate_runtime_profile(PublicationProfile(max_initial_candidates=1))
 
     def test_selection_rounds_up(self):
         self.assertEqual(selection_count(3, 50), 2)
@@ -40,10 +46,23 @@ class PipelineContractTests(unittest.TestCase):
             "d": [(4, 4), (4, 4)],
         }
         selected, audit = select_retained(
-            records, ranks, history, expected_history_length=2
+            records, ranks, history, expected_history_length=2,
+            retention_rule="persistent",
         )
         self.assertEqual([row["record_id"] for row in selected], ["a"])
         self.assertEqual(audit["persistent_ids"], ["a"])
+
+        final_selected, final_audit = select_retained(
+            records, ranks, history, expected_history_length=2
+        )
+        self.assertEqual([row["record_id"] for row in final_selected], ["a", "b"])
+        self.assertEqual(final_audit["selected_ids"], ["a", "b"])
+        self.assertEqual(final_audit["persistent_ids"], ["a"])
+        capped, capped_audit = select_retained(
+            records, ranks, history, expected_history_length=2, final_top_k=1
+        )
+        self.assertEqual([row["record_id"] for row in capped], ["a"])
+        self.assertEqual(capped_audit["final_top_k"], 1)
 
     def test_full_loop_orchestration_with_weighted_interfaces(self):
         antigen = "ACDEFGHIKLMNPQRSTVWY" * 3
@@ -152,8 +171,27 @@ class PipelineContractTests(unittest.TestCase):
                 masker=fake_masker,
             )
             self.assertEqual(summary["status"], "PASS")
+            self.assertEqual(summary["profile_mode"], "publication")
             self.assertGreater(summary["components"]["abranklift"]["policy_calls"], 0)
             self.assertTrue((output / "AbGROLoop_candidates.csv").is_file())
+
+            custom_output = Path(temporary) / "custom-run"
+            custom = run_full_loop(
+                antigen,
+                custom_output,
+                selabgen_resources=None,
+                acrrank_resources={},
+                abranklift_weight=Path(temporary) / "weight.pt",
+                abranklift_sha256="0" * 64,
+                profile=PublicationProfile(iterations=3, final_top_k=2),
+                selabgen_runner=fake_selabgen,
+                acrrank_runner=fake_acrrank,
+                policy_scorer_factory=lambda *args, **kwargs: FakeScorer(),
+                masker=fake_masker,
+            )
+            self.assertEqual(custom["profile_mode"], "custom")
+            self.assertEqual(custom["profile"]["iterations"], 3)
+            self.assertLessEqual(custom["retained_candidate_count"], 2)
 
 
 if __name__ == "__main__":

@@ -1,32 +1,48 @@
 ---
 license: other
 license_name: abgroloop-use-only-1.0
-license_link: https://github.com/IVD-AntibodyLab/AbGROLoop/blob/b4a47b6ab0ff1330cad7c5f3794eb1405879367e/LICENSE
+license_link: https://github.com/IVD-AntibodyLab/AbGROLoop/blob/main/LICENSE
 tags:
   - antibody-design
   - protein-ranking
 ---
 
-# AbGROLoop · ACRRank
+# AbGROLoop ACRRank
 
-[GitHub README](https://github.com/IVD-AntibodyLab/AbGROLoop#readme) · [Releases](https://github.com/IVD-AntibodyLab/AbGROLoop/releases)
+ACRRank is the antigen-conditioned candidate-ranking component of AbGROLoop.
+This repository contains one inference-only ranker:
 
-ACRRank is the candidate ranking component of AbGROLoop. This file contains the ranking network. The ESMC and PALM RoFormer encoders are distributed separately.
+`AbGROLoop_ACRRank_ranker.pt`
 
-## Verified download
+The ranker requires the exact official ESMC 600M December 2024 checkpoint and
+the fixed PALM antibody RoFormer Heavy and Light snapshots recorded in the
+AbGROLoop GitHub release lock. The runtime verifies every required file before
+loading it.
 
-| Item | Value |
-| --- | --- |
-| File | `AbGROLoop_ACRRank_ranker.pt` |
-| Size | 2,795,454 bytes |
-| SHA-256 | `1b5ef71e2464cceeade0ec0c90c4e53559e51991d23301a8322e58c77185e7ed` |
-| Weight revision | [`c175b04e36b466acd5fb7568c71fb9fb0383d184`](https://huggingface.co/IVD-AntibodyLab/acrrank/tree/c175b04e36b466acd5fb7568c71fb9fb0383d184) |
-| Source revision | [`b4a47b6ab0ff1330cad7c5f3794eb1405879367e`](https://github.com/IVD-AntibodyLab/AbGROLoop/tree/b4a47b6ab0ff1330cad7c5f3794eb1405879367e) |
+## Use in AbGROLoop
 
-The file at the pinned revision was downloaded without authentication. Its size and SHA-256 digest matched the model lock. **End-to-end GPU validation of all three components is pending.**
+Download the matching `AbGROLoop-models.lock.json` from the
+[GitHub releases](https://github.com/IVD-AntibodyLab/AbGROLoop/releases),
+check out the `source_revision` in that file, then follow the
+[installation and artifact download instructions](https://github.com/IVD-AntibodyLab/AbGROLoop#installation).
+The download helper fetches this ranker at the lock's exact Hugging Face
+revision and verifies its byte count and SHA-256. Its base dependencies come
+from their official publishers and are independently checked against the
+lock. `release-readiness.json` is optional for use; if supplied, it must
+match the lock and package version. A release is GPU validated only when its
+matching readiness record reports a complete weighted run for the exact source
+revision and model lock.
 
-## Interpretation
+ACRRank ranks candidates only within the same antigen-specific group. Rank 1
+means predicted strongest within that group. Internal scores are not calibrated
+affinities and must not be compared across antigen groups. The checkpoint
+contains no training examples, optimizer state, local paths, or third-party
+base weights.
 
-Ranks apply only within a single antigen-specific group. They cannot be compared across groups or interpreted as measured binding affinities.
+Predictions are computational evidence only and require independent validation.
+Use the complete AbGROLoop workflow and retain the model-lock revision with
+reported results.
 
-The [AbGROLoop Use-Only License 1.0](https://github.com/IVD-AntibodyLab/AbGROLoop/blob/b4a47b6ab0ff1330cad7c5f3794eb1405879367e/LICENSE) permits use of unmodified copies and prohibits modification and redistribution.
+The file is governed by the AbGROLoop Use-Only License 1.0 in the GitHub
+repository: unmodified use is permitted; modification and redistribution are
+not.

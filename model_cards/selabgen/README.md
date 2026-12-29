@@ -1,33 +1,47 @@
 ---
 license: other
 license_name: abgroloop-use-only-1.0
-license_link: https://github.com/IVD-AntibodyLab/AbGROLoop/blob/b4a47b6ab0ff1330cad7c5f3794eb1405879367e/LICENSE
+license_link: https://github.com/IVD-AntibodyLab/AbGROLoop/blob/main/LICENSE
 tags:
   - antibody-design
   - protein-generation
   - sequence-generation
 ---
 
-# AbGROLoop · SelAbGen
+# AbGROLoop SelAbGen
 
-[GitHub README](https://github.com/IVD-AntibodyLab/AbGROLoop#readme) · [Releases](https://github.com/IVD-AntibodyLab/AbGROLoop/releases)
+SelAbGen is the antigen-conditioned VH/VL generation component of AbGROLoop.
+This repository contains one inference-only project adapter:
 
-SelAbGen is the candidate generation component of AbGROLoop. This file contains the adapter weights and configuration. The MAGE base model and ProGen2 implementation are distributed separately.
+`AbGROLoop_SelAbGen_adapter.pt`
 
-## Verified download
+The adapter is not a standalone foundation model. The exact official MAGE
+snapshot and ProGen2 implementation required at runtime are identified by
+immutable revision and per-file SHA-256 in the AbGROLoop GitHub release lock.
+Download the AbGROLoop source and follow its README; do not substitute a
+similarly named or newer base model.
 
-| Item | Value |
-| --- | --- |
-| File | `AbGROLoop_SelAbGen_adapter.pt` |
-| Size | 42,547,343 bytes |
-| SHA-256 | `1e5923b50fae31d7e5fc9f8ec760a9acbd651258958550aa9beed9f2771afe4e` |
-| Weight revision | [`d47e83a97a9d33be36765638e66309f26a57ba23`](https://huggingface.co/IVD-AntibodyLab/selabgen/tree/d47e83a97a9d33be36765638e66309f26a57ba23) |
-| Source revision | [`b4a47b6ab0ff1330cad7c5f3794eb1405879367e`](https://github.com/IVD-AntibodyLab/AbGROLoop/tree/b4a47b6ab0ff1330cad7c5f3794eb1405879367e) |
+## Use in AbGROLoop
 
-The file at the pinned revision was downloaded without authentication. Its size and SHA-256 digest matched the model lock. **End-to-end GPU validation of all three components is pending.**
+Download the matching `AbGROLoop-models.lock.json` from the
+[GitHub releases](https://github.com/IVD-AntibodyLab/AbGROLoop/releases),
+check out the `source_revision` in that file, then follow the
+[installation and artifact download instructions](https://github.com/IVD-AntibodyLab/AbGROLoop#installation).
+The download helper fetches this adapter at the lock's exact Hugging Face
+revision and verifies its byte count and SHA-256. This weight is intended to
+run with the other two AbGROLoop components. `release-readiness.json` is
+optional for use; if supplied, it must match the lock and package version.
+A release is GPU validated only when its matching readiness record reports a
+complete weighted run for the exact source revision and model lock.
 
-## Interpretation
+The released container includes only the adapter tensors and the path-free
+adapter configuration needed for inference. It contains no training examples,
+optimizer state, local paths, or third-party base weights.
 
-The generated candidates are computational predictions. Binding and clinical performance remain unverified.
+SelAbGen produces computational candidates, not measured affinity, safety,
+efficacy, or clinical evidence. Use the complete AbGROLoop workflow and retain
+the model-lock revision with reported results.
 
-The [AbGROLoop Use-Only License 1.0](https://github.com/IVD-AntibodyLab/AbGROLoop/blob/b4a47b6ab0ff1330cad7c5f3794eb1405879367e/LICENSE) permits use of unmodified copies and prohibits modification and redistribution.
+The file is governed by the AbGROLoop Use-Only License 1.0 in the GitHub
+repository: unmodified use is permitted; modification and redistribution are
+not.

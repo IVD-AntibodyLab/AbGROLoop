@@ -51,13 +51,26 @@ def sha256_file(path: str | Path) -> str:
 
 
 def verify_file(root: str | Path, pin: FilePin) -> Path:
-    base = Path(root).expanduser().resolve(strict=True)
-    candidate = (base / pin.relative_path).resolve(strict=True)
+    root_path = Path(root).expanduser()
+    if root_path.is_symlink():
+        raise ArtifactError(f"artifact root is a symbolic link: {root_path}")
+    base = root_path.resolve(strict=True)
+    relative = Path(pin.relative_path)
+    if not pin.relative_path or relative.is_absolute() or ".." in relative.parts:
+        raise ArtifactError(f"invalid locked path: {pin.relative_path}")
+    unresolved = base
+    for part in relative.parts:
+        unresolved = unresolved / part
+        if unresolved.is_symlink():
+            raise ArtifactError(f"artifact is a symbolic link: {pin.relative_path}")
+    candidate = unresolved.resolve(strict=True)
+    if candidate != unresolved:
+        raise ArtifactError(f"artifact traverses a symbolic link: {pin.relative_path}")
     try:
         candidate.relative_to(base)
     except ValueError as exc:
         raise ArtifactError(f"artifact escaped its declared root: {pin.relative_path}") from exc
-    if not candidate.is_file() or candidate.is_symlink():
+    if not candidate.is_file():
         raise ArtifactError(f"artifact is not an ordinary file: {pin.relative_path}")
     observed_size = candidate.stat().st_size
     if observed_size != pin.size:
@@ -92,17 +105,23 @@ def load_release_lock(path: str | Path, *, require_ready: bool = True) -> dict[s
 
 
 def verify_locked_entry(root: str | Path, entry: Mapping[str, Any]) -> dict[str, Path]:
+    return {relative: path for relative, (path, _) in _verified_locked_pins(root, entry).items()}
+
+
+def _verified_locked_pins(
+    root: str | Path, entry: Mapping[str, Any]
+) -> dict[str, tuple[Path, str]]:
     files = entry.get("files")
     if not isinstance(files, list) or not files:
         raise ArtifactError("locked artifact entry has no files")
-    verified: dict[str, Path] = {}
+    verified: dict[str, tuple[Path, str]] = {}
     for raw_pin in files:
         if not isinstance(raw_pin, dict):
             raise ArtifactError("locked file pin must be an object")
         pin = FilePin.from_mapping(raw_pin)
         if pin.relative_path in verified:
             raise ArtifactError(f"duplicate locked path: {pin.relative_path}")
-        verified[pin.relative_path] = verify_file(root, pin)
+        verified[pin.relative_path] = (verify_file(root, pin), pin.sha256)
     return verified
 
 
@@ -124,8 +143,8 @@ def verify_release_artifacts(
         for name, entry in entries.items():
             if name not in roots:
                 raise ArtifactError(f"no local root supplied for {section_name}.{name}")
-            paths = verify_locked_entry(roots[name], entry)
+            verified = _verified_locked_pins(roots[name], entry)
             evidence[f"{section_name}.{name}"] = {
-                relative: sha256_file(path) for relative, path in paths.items()
+                relative: digest for relative, (_, digest) in verified.items()
             }
     return evidence

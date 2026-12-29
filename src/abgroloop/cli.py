@@ -8,12 +8,13 @@ from __future__ import annotations
 
 import argparse
 import copy
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import hashlib
 import json
 import os
 from pathlib import Path
 import re
+import subprocess
 import sys
 from typing import Any, Mapping, Sequence
 
@@ -216,7 +217,8 @@ def _load_readiness(root: Path, lock_path: Path, lock: Mapping[str, Any]) -> dic
 
 
 def _resolve_release(
-    artifact_root: str | Path, *, require_readiness: bool
+    artifact_root: str | Path, *, require_readiness: bool,
+    validate_readiness_if_present: bool = False,
 ) -> ResolvedRelease:
     root = Path(artifact_root).expanduser().resolve(strict=True)
     if not root.is_dir() or root.is_symlink():
@@ -224,7 +226,13 @@ def _resolve_release(
     lock_path = root / LOCK_RELATIVE_PATH
     lock = load_release_lock(lock_path)
     _require_release_inventory(lock)
-    readiness = _load_readiness(root, lock_path, lock) if require_readiness else None
+    readiness_path = root / READINESS_RELATIVE_PATH
+    has_readiness = readiness_path.exists() or readiness_path.is_symlink()
+    readiness = (
+        _load_readiness(root, lock_path, lock)
+        if require_readiness or (validate_readiness_if_present and has_readiness)
+        else None
+    )
     project_roots = {name: root / relative for name, relative in PROJECT_DIRECTORIES.items()}
     dependency_roots = {
         name: root / relative for name, relative in DEPENDENCY_DIRECTORIES.items()
@@ -260,6 +268,45 @@ def resolve_and_verify(artifact_root: str | Path) -> ResolvedRelease:
     """Verify a sealed public release, including readiness evidence."""
 
     return _resolve_release(artifact_root, require_readiness=True)
+
+
+def resolve_for_use(artifact_root: str | Path) -> ResolvedRelease:
+    """Verify all locked files and validate readiness when it is present."""
+
+    return _resolve_release(
+        artifact_root, require_readiness=False, validate_readiness_if_present=True
+    )
+
+
+def verify_source_checkout(source_root: str | Path, source_revision: str) -> None:
+    """Bind an optional source checkout to the immutable release lock."""
+    root = Path(source_root).expanduser()
+    if root.is_symlink() or not root.is_dir():
+        raise ArtifactError("source root must be an ordinary Git checkout")
+    root = root.resolve(strict=True)
+
+    def git(*args: str) -> str:
+        try:
+            result = subprocess.run(
+                ["git", "-C", str(root), *args],
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=60,
+            )
+        except (OSError, subprocess.TimeoutExpired) as error:
+            raise ArtifactError(f"cannot verify source checkout: {error}") from error
+        if result.returncode != 0:
+            raise ArtifactError("source root is not a readable Git checkout")
+        return result.stdout.strip()
+
+    top = Path(git("rev-parse", "--show-toplevel")).resolve(strict=True)
+    if top != root:
+        raise ArtifactError("source root must be the Git checkout root")
+    if git("rev-parse", "--verify", "HEAD").lower() != source_revision.lower():
+        raise ArtifactError("source checkout HEAD differs from the model lock")
+    if git("status", "--porcelain=v1", "--untracked-files=all"):
+        raise ArtifactError("source checkout has local changes or untracked files")
 
 
 def _weight_path(release: ResolvedRelease, component: str) -> Path:
@@ -367,14 +414,14 @@ def read_single_fasta(path: str | Path) -> str:
 
 
 def _verification_result(release: ResolvedRelease) -> dict[str, Any]:
-    if release.readiness is None:
-        raise ArtifactError("release-readiness evidence is missing")
     return {
         "schema": "abgroloop.artifact-verification.v1",
         "status": "PASS",
         "code_version": __version__,
         "source_revision": release.lock["source_revision"],
-        "readiness_status": release.readiness["status"],
+        "readiness_status": (
+            release.readiness["status"] if release.readiness is not None else "NOT_ATTESTED"
+        ),
         "project_models": sorted(release.lock["project_models"]),
         "base_dependencies": sorted(release.lock["base_dependencies"]),
         "verified_files": sum(len(files) for files in release.evidence.values()),
@@ -385,33 +432,68 @@ def _verification_result(release: ResolvedRelease) -> dict[str, Any]:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="abgroloop",
-        description="Verify or run the frozen AbGROLoop publication release.",
+        description="Verify a locked release or run its three-model workflow.",
     )
     subcommands = parser.add_subparsers(dest="command", required=True)
     verify = subcommands.add_parser("verify", help="verify every locked model artifact")
     verify.add_argument("--artifact-root", required=True, type=Path)
-    run = subcommands.add_parser("run", help="run the frozen three-model closed loop")
+    verify.add_argument("--source-root", type=Path)
+    run = subcommands.add_parser("run", help="run the three-model closed loop")
     run.add_argument("--artifact-root", required=True, type=Path)
+    run.add_argument("--source-root", type=Path)
     run.add_argument("--sequence-file", required=True, type=Path)
     run.add_argument("--output", required=True, type=Path)
+    for name in (
+        "iterations",
+        "optimize_percent",
+        "final_top_percent",
+        "persistent_top_percent",
+        "final_top_k",
+        "max_initial_candidates",
+        "ranking_batch_size",
+    ):
+        run.add_argument("--" + name.replace("_", "-"), type=int)
+    run.add_argument(
+        "--retention-rule",
+        choices=("final_round", "persistent", "both", "either"),
+    )
     return parser
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
-        release = resolve_and_verify(args.artifact_root)
+        profile = None
+        if args.command == "run":
+            # cuBLAS reads this before CUDA and the weighted runtimes load.
+            os.environ["CUBLAS_WORKSPACE_CONFIG"] = ":4096:8"
+            from .pipeline import PUBLISHED_PROFILE, run_full_loop, validate_runtime_profile
+
+            controls = (
+                "iterations",
+                "optimize_percent",
+                "final_top_percent",
+                "persistent_top_percent",
+                "retention_rule",
+                "final_top_k",
+                "max_initial_candidates",
+                "ranking_batch_size",
+            )
+            overrides = {
+                name: getattr(args, name)
+                for name in controls
+                if getattr(args, name) is not None
+            }
+            profile = replace(PUBLISHED_PROFILE, **overrides)
+            validate_runtime_profile(profile)
+        release = resolve_for_use(args.artifact_root)
+        if args.source_root is not None:
+            verify_source_checkout(args.source_root, release.lock["source_revision"])
         if args.command == "verify":
             result = _verification_result(release)
         else:
             antigen = read_single_fasta(args.sequence_file)
             resources = build_runtime_resources(release)
-            # AbRankLift enables deterministic CUDA algorithms.  cuBLAS reads
-            # this setting when CUDA is initialized, so it must be fixed before
-            # importing the pipeline (which imports the weighted runtimes).
-            os.environ["CUBLAS_WORKSPACE_CONFIG"] = ":4096:8"
-            from .pipeline import run_full_loop
-
             result = run_full_loop(
                 antigen,
                 args.output,
@@ -419,6 +501,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 acrrank_resources=resources["acrrank"],
                 abranklift_weight=resources["abranklift_weight"],
                 abranklift_sha256=resources["abranklift_sha256"],
+                profile=profile,
             )
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0

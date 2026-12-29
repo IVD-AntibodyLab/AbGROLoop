@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "abgroloop"
-version = "1.0.0rc1"
+version = "1.0.0rc2"
 description = "Antigen-conditioned antibody generation, ranking, and iterative optimization"
 readme = "README.md"
 requires-python = "==3.10.*"
