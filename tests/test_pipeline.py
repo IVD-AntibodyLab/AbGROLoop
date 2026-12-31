@@ -8,6 +8,7 @@ from abgroloop._abranklift import MutationPolicy
 from abgroloop.pipeline import (
     PUBLISHED_PROFILE,
     PublicationProfile,
+    _candidate_records,
     require_publication_profile,
     validate_runtime_profile,
     select_bottom,
@@ -23,10 +24,27 @@ class PipelineContractTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             require_publication_profile(PublicationProfile(ranking_batch_size=64))
         validate_runtime_profile(PublicationProfile(iterations=3, ranking_batch_size=64))
-        with self.assertRaisesRegex(ValueError, "fixed by the released model"):
-            validate_runtime_profile(PublicationProfile(selabgen_raw_draws=99))
+        validate_runtime_profile(PublicationProfile(selabgen_raw_draws=99))
         with self.assertRaisesRegex(ValueError, "zero or at least two"):
             validate_runtime_profile(PublicationProfile(max_initial_candidates=1))
+
+    def test_zero_initial_cap_keeps_every_unique_candidate(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "candidates.csv"
+            rows = [
+                {"antigen_sequence": "ACDEFG", "VH": f"H{index}", "VL": f"L{index}"}
+                for index in range(3)
+            ]
+            with path.open("w", encoding="utf-8", newline="") as handle:
+                writer = csv.DictWriter(handle, fieldnames=("antigen_sequence", "VH", "VL"))
+                writer.writeheader()
+                writer.writerows(rows)
+            masker = lambda _vh, _vl: {"H": [], "L": []}
+            records, audit = _candidate_records(path, "ACDEFG", 0, masker)
+            self.assertEqual(len(records), 3)
+            self.assertEqual(audit["accepted_candidates"], 3)
+            capped, _ = _candidate_records(path, "ACDEFG", 2, masker)
+            self.assertEqual(len(capped), 2)
 
     def test_selection_rounds_up(self):
         self.assertEqual(selection_count(3, 50), 2)
@@ -64,11 +82,23 @@ class PipelineContractTests(unittest.TestCase):
         self.assertEqual([row["record_id"] for row in capped], ["a"])
         self.assertEqual(capped_audit["final_top_k"], 1)
 
+        all_selected, all_audit = select_retained(
+            records,
+            ranks,
+            history,
+            expected_history_length=2,
+            final_top_percent=1,
+            persistent_top_percent=1,
+            retention_rule="all_survivors",
+        )
+        self.assertEqual([row["record_id"] for row in all_selected], ["a", "b", "c", "d"])
+        self.assertEqual(all_audit["selected_candidate_count"], 4)
+
     def test_full_loop_orchestration_with_weighted_interfaces(self):
         antigen = "ACDEFGHIKLMNPQRSTVWY" * 3
 
         def fake_selabgen(_antigen, output, _resources, *, raw_draws):
-            self.assertEqual(raw_draws, 100)
+            self.assertEqual(raw_draws, 1000)
             output = Path(output)
             output.mkdir(parents=True)
             path = output / "selabgen_candidates.csv"
@@ -183,7 +213,13 @@ class PipelineContractTests(unittest.TestCase):
                 acrrank_resources={},
                 abranklift_weight=Path(temporary) / "weight.pt",
                 abranklift_sha256="0" * 64,
-                profile=PublicationProfile(iterations=3, final_top_k=2),
+                # Explicit legacy retention remains available for callers that
+                # want a cap; the published default keeps all survivors.
+                profile=PublicationProfile(
+                    iterations=3,
+                    final_top_k=2,
+                    retention_rule="final_round",
+                ),
                 selabgen_runner=fake_selabgen,
                 acrrank_runner=fake_acrrank,
                 policy_scorer_factory=lambda *args, **kwargs: FakeScorer(),

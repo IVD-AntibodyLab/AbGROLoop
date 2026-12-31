@@ -300,6 +300,7 @@ class PublicationCliTests(unittest.TestCase):
                         "--final-top-percent", "75", "--persistent-top-percent", "40",
                         "--retention-rule", "either", "--final-top-k", "2",
                         "--max-initial-candidates", "0", "--ranking-batch-size", "64",
+                        "--selabgen-raw-draws", "120",
                     ])
             self.assertEqual(code, 0)
             profile = runner.call_args.kwargs["profile"]
@@ -311,7 +312,7 @@ class PublicationCliTests(unittest.TestCase):
             self.assertEqual(profile.final_top_k, 2)
             self.assertEqual(profile.max_initial_candidates, 0)
             self.assertEqual(profile.ranking_batch_size, 64)
-            self.assertEqual(profile.selabgen_raw_draws, 100)
+            self.assertEqual(profile.selabgen_raw_draws, 120)
 
 
 if __name__ == "__main__":

@@ -26,13 +26,13 @@ from ._selabgen_parse import normalize_antigen
 class PublicationProfile:
     iterations: int = 1
     optimize_percent: int = 50
-    final_top_percent: int = 50
-    persistent_top_percent: int = 50
-    retention_rule: str = "final_round"
+    final_top_percent: int = 100
+    persistent_top_percent: int = 100
+    retention_rule: str = "all_survivors"
     final_top_k: int = 0
-    max_initial_candidates: int = 8
+    max_initial_candidates: int = 0
     ranking_batch_size: int = 8
-    selabgen_raw_draws: int = 100
+    selabgen_raw_draws: int = 1000
     abranklift_candidate_budget: int = 64
     abranklift_inner_rounds: int = 2
     abranklift_actions_per_round: int = 1
@@ -61,8 +61,8 @@ def validate_runtime_profile(profile: PublicationProfile) -> None:
         value = getattr(profile, name)
         if type(value) is not int or not 1 <= value <= 100:
             raise ValueError(f"{name} must be an integer from 1 to 100")
-    if profile.retention_rule not in {"final_round", "persistent", "both", "either"}:
-        raise ValueError("retention_rule must be final_round, persistent, both, or either")
+    if profile.retention_rule not in {"final_round", "persistent", "both", "either", "all_survivors"}:
+        raise ValueError("retention_rule must be final_round, persistent, both, either, or all_survivors")
     if type(profile.final_top_k) is not int or profile.final_top_k < 0:
         raise ValueError("final_top_k must be a non-negative integer")
     if (
@@ -71,8 +71,9 @@ def validate_runtime_profile(profile: PublicationProfile) -> None:
         or profile.max_initial_candidates == 1
     ):
         raise ValueError("max_initial_candidates must be zero or at least two")
+    if type(profile.selabgen_raw_draws) is not int or profile.selabgen_raw_draws < 1:
+        raise ValueError("selabgen_raw_draws must be a positive integer")
     for name in (
-        "selabgen_raw_draws",
         "abranklift_candidate_budget",
         "abranklift_inner_rounds",
         "abranklift_actions_per_round",
@@ -134,7 +135,7 @@ def select_retained(
     retention_rule: str = "final_round",
     final_top_k: int = 0,
 ) -> tuple[list[dict[str, str]], dict[str, Any]]:
-    if retention_rule not in {"final_round", "persistent", "both", "either"}:
+    if retention_rule not in {"final_round", "persistent", "both", "either", "all_survivors"}:
         raise ValueError(f"unknown retention rule: {retention_rule}")
     if type(final_top_k) is not int or final_top_k < 0:
         raise ValueError("final_top_k must be a non-negative integer")
@@ -150,14 +151,17 @@ def select_retained(
             for rank, candidate_count in history
         ):
             persistent_ids.add(identifier)
-    selected_ids = {
-        "final_round": final_ids,
-        "persistent": persistent_ids,
-        "both": final_ids & persistent_ids,
-        "either": final_ids | persistent_ids,
-    }[retention_rule]
+    if retention_rule == "all_survivors":
+        selected_ids = set(ordered)
+    else:
+        selected_ids = {
+            "final_round": final_ids,
+            "persistent": persistent_ids,
+            "both": final_ids & persistent_ids,
+            "either": final_ids | persistent_ids,
+        }[retention_rule]
     selected = [dict(records[identifier]) for identifier in ordered if identifier in selected_ids]
-    if final_top_k:
+    if final_top_k and retention_rule != "all_survivors":
         selected = selected[:final_top_k]
     return selected, {
         "retention_rule": retention_rule,
@@ -167,6 +171,10 @@ def select_retained(
         "final_round_ids": sorted(final_ids),
         "persistent_ids": sorted(persistent_ids),
         "selected_ids": [row["record_id"] for row in selected],
+        "selected_candidate_count": len(selected),
+        "selection_basis": (
+            "all_current_survivors" if retention_rule == "all_survivors" else "configured_retention_rule"
+        ),
     }
 
 
@@ -200,7 +208,7 @@ def _candidate_records(
             "VH": vh,
             "VL": vl,
         }
-        if len(accepted) == maximum:
+        if maximum > 0 and len(accepted) >= maximum:
             break
     if len(accepted) < 2:
         raise RuntimeError("fewer than two unique ANARCII-numberable SelAbGen candidates remain")
@@ -479,6 +487,29 @@ def run_full_loop(
             selected,
             ("object_id", "record_id", "antigen_sequence", "VH", "VL"),
         )
+        ranked_rows = []
+        final_candidate_count = len(current)
+        for row in selected:
+            ranked_rows.append(
+                {
+                    **row,
+                    "rank": ranks[row["record_id"]],
+                    "candidate_count": final_candidate_count,
+                }
+            )
+        _write_csv(
+            destination / "AbGROLoop_ranking.csv",
+            ranked_rows,
+            (
+                "object_id",
+                "record_id",
+                "rank",
+                "candidate_count",
+                "antigen_sequence",
+                "VH",
+                "VL",
+            ),
+        )
         _atomic_json(destination / "lineage.json", lineage)
         _atomic_json(destination / "rounds.json", round_reports)
         summary = {
@@ -487,7 +518,10 @@ def run_full_loop(
             "profile": asdict(profile),
             "profile_mode": "publication" if profile == PUBLISHED_PROFILE else "custom",
             "components": {
-                "selabgen": {"weighted_inference": True, "raw_draws": 100},
+                "selabgen": {
+                    "weighted_inference": True,
+                    "raw_draws": profile.selabgen_raw_draws,
+                },
                 "acrrank": {"weighted_inference": True, "same_antigen_group_only": True},
                 "abranklift": {"weighted_inference": True, "policy_calls": policy_calls},
             },
@@ -503,6 +537,8 @@ def run_full_loop(
             "outputs": {
                 "candidates": "AbGROLoop_candidates.csv",
                 "candidates_sha256": _sha256(destination / "AbGROLoop_candidates.csv"),
+                "ranking": "AbGROLoop_ranking.csv",
+                "ranking_sha256": _sha256(destination / "AbGROLoop_ranking.csv"),
             },
         }
         _atomic_json(destination / "AbGROLoop_summary.json", summary)

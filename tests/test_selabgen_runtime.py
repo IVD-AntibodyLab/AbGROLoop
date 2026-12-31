@@ -126,7 +126,7 @@ class SelAbGenContractTests(unittest.TestCase):
             )
 
     def test_published_generation_profile_is_frozen(self):
-        self.assertEqual(RAW_DRAWS, 100)
+        self.assertEqual(RAW_DRAWS, 1000)
         self.assertEqual(GENERATION_SETTINGS["block_size"], 10)
         self.assertEqual(GENERATION_SETTINGS["top_p"], 0.9)
         self.assertEqual(GENERATION_SETTINGS["top_k"], 50)

@@ -451,11 +451,17 @@ def build_parser() -> argparse.ArgumentParser:
         "final_top_k",
         "max_initial_candidates",
         "ranking_batch_size",
+        "selabgen_raw_draws",
     ):
-        run.add_argument("--" + name.replace("_", "-"), type=int)
+        help_text = (
+            "SelAbGen 原始采样数；按十条一块处理，默认 1000"
+            if name == "selabgen_raw_draws"
+            else None
+        )
+        run.add_argument("--" + name.replace("_", "-"), type=int, help=help_text)
     run.add_argument(
         "--retention-rule",
-        choices=("final_round", "persistent", "both", "either"),
+        choices=("final_round", "persistent", "both", "either", "all_survivors"),
     )
     return parser
 
@@ -478,6 +484,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 "final_top_k",
                 "max_initial_candidates",
                 "ranking_batch_size",
+                "selabgen_raw_draws",
             )
             overrides = {
                 name: getattr(args, name)

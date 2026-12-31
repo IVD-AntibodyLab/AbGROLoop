@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 import hashlib
 import importlib
 import json
+import math
 import os
 from pathlib import Path
 import random
@@ -26,7 +27,10 @@ from ._selabgen_parse import normalize_antigen, parse_generated_suffix
 
 SEL_ABGEN_WEIGHT_SCHEMA = "abgroloop.selabgen.weights.v1"
 SEL_ABGEN_CONFIG_SCHEMA = "abgroloop.selabgen.adapter.v1"
-RAW_DRAWS = 100
+# Default public generation depth.  ``run_selabgen`` also accepts any positive
+# integer so callers can choose another depth; this constant is only the
+# default used when no explicit value is supplied.
+RAW_DRAWS = 1000
 BLOCK_SIZE = 10
 CACHE_TOLERANCE = 0.065
 EXPECTED_ADAPTER_PARAMETERS = 10_616_832
@@ -361,6 +365,7 @@ def _sample_block(
     block: int,
     torch: Any,
     device: str,
+    draw_count: int = BLOCK_SIZE,
 ) -> list[dict[str, object]]:
     seed = job_seed(antigen_sha256, block)
     random.seed(seed)
@@ -374,7 +379,7 @@ def _sample_block(
             max_new_tokens=int(GENERATION_SETTINGS["max_new_tokens"]),
             do_sample=True,
             num_beams=1,
-            num_return_sequences=BLOCK_SIZE,
+            num_return_sequences=draw_count,
             top_p=float(GENERATION_SETTINGS["top_p"]),
             top_k=int(GENERATION_SETTINGS["top_k"]),
             temperature=float(GENERATION_SETTINGS["temperature"]),
@@ -384,7 +389,7 @@ def _sample_block(
             use_cache=True,
             return_dict_in_generate=False,
         )
-    if len(generated) != BLOCK_SIZE:
+    if len(generated) != draw_count:
         raise RuntimeError("SelAbGen returned the wrong number of draws")
     rows: list[dict[str, object]] = []
     eos_token = SPECIAL_TOKEN_IDS["<|eos|>"]
@@ -438,8 +443,11 @@ def _atomic_csv(path: Path, rows: Iterable[Mapping[str, object]], fields: list[s
     os.replace(temporary, path)
 
 
-def _load_blocks(directory: Path, antigen_sha256: str) -> dict[int, list[dict[str, object]]]:
+def _load_blocks(
+    directory: Path, antigen_sha256: str, raw_draws: int
+) -> dict[int, list[dict[str, object]]]:
     result: dict[int, list[dict[str, object]]] = {}
+    block_count = math.ceil(raw_draws / BLOCK_SIZE)
     for path in sorted(directory.glob("block_*.json")):
         stored = _load_json(path)
         payload = stored.get("payload")
@@ -450,13 +458,16 @@ def _load_blocks(directory: Path, antigen_sha256: str) -> dict[int, list[dict[st
             raise ValueError(f"SelAbGen block fingerprint mismatch: {path.name}")
         block = payload.get("block")
         rows = payload.get("rows")
-        if not isinstance(block, int) or block < 0 or block >= RAW_DRAWS // BLOCK_SIZE:
+        if not isinstance(block, int) or block < 0 or block >= block_count:
             raise ValueError(f"unexpected SelAbGen block index: {path.name}")
         if block in result or path.name != f"block_{block:03d}.json":
             raise ValueError(f"duplicate or misnamed SelAbGen block: {path.name}")
         if payload.get("antigen_sha256") != antigen_sha256 or not isinstance(rows, list):
             raise ValueError(f"SelAbGen block belongs to another input: {path.name}")
-        expected_indices = list(range(block * BLOCK_SIZE + 1, (block + 1) * BLOCK_SIZE + 1))
+        expected_count = min(BLOCK_SIZE, raw_draws - block * BLOCK_SIZE)
+        expected_indices = list(
+            range(block * BLOCK_SIZE + 1, block * BLOCK_SIZE + expected_count + 1)
+        )
         if [row.get("sample_index") for row in rows if isinstance(row, dict)] != expected_indices:
             raise ValueError(f"SelAbGen block is incomplete: {path.name}")
         result[block] = rows
@@ -467,6 +478,7 @@ def _export_candidates(
     output_dir: Path,
     antigen: str,
     blocks: Mapping[int, list[dict[str, object]]],
+    expected_raw_draws: int,
 ) -> tuple[Path, dict[str, object]]:
     raw_rows: list[dict[str, object]] = []
     audit_rows: list[dict[str, object]] = []
@@ -505,8 +517,10 @@ def _export_candidates(
                     "pair_sha256": fingerprint,
                 }
             )
-    if len(raw_rows) != RAW_DRAWS:
-        raise RuntimeError(f"SelAbGen requires {RAW_DRAWS} completed raw draws")
+    if len(raw_rows) != expected_raw_draws:
+        raise RuntimeError(
+            f"SelAbGen requires {expected_raw_draws} completed raw draws"
+        )
     _atomic_csv(
         output_dir / "selabgen_raw_draws.csv",
         raw_rows,
@@ -537,7 +551,7 @@ def _export_candidates(
     summary: dict[str, object] = {
         "schema": "abgroloop.selabgen.run.v1",
         "status": "completed",
-        "requested_raw_draws": RAW_DRAWS,
+        "requested_raw_draws": expected_raw_draws,
         "completed_raw_draws": len(raw_rows),
         "unique_candidates": len(candidates),
         "reasons": dict(reasons),
@@ -557,15 +571,15 @@ def run_selabgen(
     device: str = "cuda",
     cache_tolerance: float = CACHE_TOLERANCE,
 ) -> Path:
-    """Generate and QC exactly 100 raw SelAbGen draws.
+    """Generate and QC a requested number of raw SelAbGen draws.
 
     The output directory is resumable at ten-draw block boundaries.  A changed
     antigen, lock, generation setting, or cache tolerance requires a new output
     directory and is never silently mixed with existing draws.
     """
 
-    if raw_draws != RAW_DRAWS:
-        raise ValueError(f"the published SelAbGen contract requires raw_draws={RAW_DRAWS}")
+    if type(raw_draws) is not int or raw_draws < 1:
+        raise ValueError("raw_draws must be a positive integer")
     if cache_tolerance != CACHE_TOLERANCE:
         raise ValueError(
             f"the published SelAbGen contract requires cache_tolerance={CACHE_TOLERANCE}"
@@ -581,7 +595,7 @@ def run_selabgen(
     contract = {
         "schema": "abgroloop.selabgen.contract.v1",
         "antigen_sha256": antigen_hash,
-        "raw_draws": RAW_DRAWS,
+        "raw_draws": raw_draws,
         "generation_settings": GENERATION_SETTINGS,
         "special_token_ids": SPECIAL_TOKEN_IDS,
         "resources": inventory,
@@ -595,10 +609,11 @@ def run_selabgen(
         if any(blocks_dir.iterdir()):
             raise ValueError("SelAbGen blocks exist without a run contract")
         _atomic_json(contract_path, contract)
-    blocks = _load_blocks(blocks_dir, antigen_hash)
-    pending = [block for block in range(RAW_DRAWS // BLOCK_SIZE) if block not in blocks]
+    blocks = _load_blocks(blocks_dir, antigen_hash, raw_draws)
+    block_count = math.ceil(raw_draws / BLOCK_SIZE)
+    pending = [block for block in range(block_count) if block not in blocks]
     if not pending:
-        return _export_candidates(destination, antigen, blocks)[0]
+        return _export_candidates(destination, antigen, blocks, raw_draws)[0]
 
     import torch
     import transformers
@@ -660,8 +675,9 @@ def run_selabgen(
     )
 
     for block in pending:
+        draw_count = min(BLOCK_SIZE, raw_draws - block * BLOCK_SIZE)
         rows = _sample_block(
-            model, tokenizer, prompt, antigen_hash, block, torch, device
+            model, tokenizer, prompt, antigen_hash, block, torch, device, draw_count
         )
         payload = {"block": block, "antigen_sha256": antigen_hash, "rows": rows}
         _atomic_json(
@@ -669,4 +685,4 @@ def run_selabgen(
             {"payload": payload, "sha256": hashlib.sha256(_canonical(payload)).hexdigest()},
         )
         blocks[block] = rows
-    return _export_candidates(destination, antigen, blocks)[0]
+    return _export_candidates(destination, antigen, blocks, raw_draws)[0]
